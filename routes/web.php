@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\DashboardController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -31,25 +32,19 @@ Route::middleware(['auth', 'role:petani'])
     ->prefix('petani')
     ->name('petani.')
     ->group(function (): void {
-        Route::get('/dashboard', fn () => view('dashboards.placeholder', [
-            'roleLabel' => 'Petani',
-        ]))->name('dashboard');
+        Route::get('/dashboard', [DashboardController::class, 'petani'])->name('dashboard');
     });
 
 Route::middleware(['auth', 'role:penyuluh'])
     ->prefix('penyuluh')
     ->name('penyuluh.')
     ->group(function (): void {
-        Route::get('/dashboard', fn () => view('dashboards.placeholder', [
-            'roleLabel' => 'Penyuluh Pertanian',
-        ]))->name('dashboard');
+        Route::get('/dashboard', [DashboardController::class, 'penyuluh'])->name('dashboard');
     });
 
 Route::middleware(['auth', 'role:admin'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function (): void {
-        Route::get('/dashboard', fn () => view('dashboards.placeholder', [
-            'roleLabel' => 'Administrator',
-        ]))->name('dashboard');
+        Route::get('/dashboard', [DashboardController::class, 'admin'])->name('dashboard');
     });

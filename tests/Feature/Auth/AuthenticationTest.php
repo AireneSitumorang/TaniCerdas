@@ -141,4 +141,99 @@ class AuthenticationTest extends TestCase
         $this->assertGuest();
         $response->assertRedirect(route('home'));
     }
+
+    public function test_registration_normalizes_email_and_trims_profile_fields(): void
+    {
+        $response = $this->post('/register', [
+            'name' => '  Dewi Lestari  ',
+            'email' => '  Dewi.Lestari@Example.COM  ',
+            'phone' => '   ',
+            'address' => '  Desa Harapan  ',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ]);
+
+        $this->assertAuthenticated();
+        $response->assertRedirect(route('petani.dashboard'));
+
+        $user = User::where('email', 'dewi.lestari@example.com')->firstOrFail();
+        $this->assertSame('Dewi Lestari', $user->name);
+        $this->assertNull($user->phone);
+        $this->assertSame('Desa Harapan', $user->address);
+    }
+
+    public function test_admin_and_penyuluh_cannot_access_other_role_dashboards(): void
+    {
+        $penyuluh = User::factory()->penyuluh()->create();
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($penyuluh)
+            ->get(route('petani.dashboard'))
+            ->assertForbidden();
+
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk();
+
+        $this->actingAs($admin)
+            ->get(route('petani.dashboard'))
+            ->assertForbidden();
+
+        $this->actingAs($admin)
+            ->get(route('penyuluh.dashboard'))
+            ->assertForbidden();
+    }
+
+    public function test_guests_are_redirected_to_login_from_protected_dashboards(): void
+    {
+        $this->get(route('dashboard'))->assertRedirect(route('login'));
+        $this->get(route('petani.dashboard'))->assertRedirect(route('login'));
+        $this->get(route('penyuluh.dashboard'))->assertRedirect(route('login'));
+        $this->get(route('admin.dashboard'))->assertRedirect(route('login'));
+    }
+
+    public function test_authenticated_users_visiting_guest_pages_are_redirected_to_their_dashboard(): void
+    {
+        $petani = User::factory()->petani()->create();
+        $penyuluh = User::factory()->penyuluh()->create();
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($petani)->get('/login')->assertRedirect(route('petani.dashboard'));
+        $this->actingAs($petani)->get('/register')->assertRedirect(route('petani.dashboard'));
+        $this->actingAs($penyuluh)->get('/login')->assertRedirect(route('penyuluh.dashboard'));
+        $this->actingAs($admin)->get('/login')->assertRedirect(route('admin.dashboard'));
+    }
+
+    public function test_user_deactivated_mid_session_is_logged_out_by_role_middleware(): void
+    {
+        $petani = User::factory()->petani()->create();
+
+        $this->actingAs($petani)
+            ->get(route('petani.dashboard'))
+            ->assertOk();
+
+        $petani->forceFill(['is_active' => false])->save();
+
+        $response = $this->actingAs($petani->fresh())
+            ->get(route('petani.dashboard'));
+
+        $this->assertGuest();
+        $response->assertRedirect(route('login'));
+        $response->assertSessionHasErrors('email');
+    }
+
+    public function test_login_ignores_intended_url_belonging_to_different_role(): void
+    {
+        $petani = User::factory()->petani()->create();
+
+        $this->get(route('admin.dashboard'))->assertRedirect(route('login'));
+
+        $response = $this->post('/login', [
+            'email' => $petani->email,
+            'password' => 'password',
+        ]);
+
+        $this->assertAuthenticatedAs($petani);
+        $response->assertRedirect(route('petani.dashboard'));
+    }
 }

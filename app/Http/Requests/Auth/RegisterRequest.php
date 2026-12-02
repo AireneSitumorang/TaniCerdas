@@ -4,6 +4,7 @@ namespace App\Http\Requests\Auth;
 
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 
 class RegisterRequest extends FormRequest
@@ -14,6 +15,22 @@ class RegisterRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    /**
+     * Normalisasi input sebelum validasi dijalankan.
+     */
+    protected function prepareForValidation(): void
+    {
+        $phone = $this->input('phone');
+        $address = $this->input('address');
+
+        $this->merge([
+            'name' => trim((string) $this->input('name')),
+            'email' => Str::lower(trim((string) $this->input('email'))),
+            'phone' => is_string($phone) && trim($phone) !== '' ? trim($phone) : null,
+            'address' => is_string($address) && trim($address) !== '' ? trim($address) : null,
+        ]);
     }
 
     /**
@@ -39,11 +56,17 @@ class RegisterRequest extends FormRequest
     {
         return [
             'name.required' => 'Nama lengkap wajib diisi.',
+            'name.string' => 'Nama lengkap harus berupa teks.',
             'name.max' => 'Nama lengkap maksimal 120 karakter.',
             'email.required' => 'Email wajib diisi.',
+            'email.string' => 'Email harus berupa teks.',
+            'email.lowercase' => 'Email harus menggunakan huruf kecil.',
             'email.email' => 'Format email tidak valid.',
+            'email.max' => 'Email maksimal 255 karakter.',
             'email.unique' => 'Email ini sudah terdaftar. Silakan masuk atau gunakan email lain.',
+            'phone.string' => 'Nomor telepon harus berupa teks.',
             'phone.max' => 'Nomor telepon maksimal 25 karakter.',
+            'address.string' => 'Alamat harus berupa teks.',
             'address.max' => 'Alamat maksimal 255 karakter.',
             'password.required' => 'Kata sandi wajib diisi.',
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
